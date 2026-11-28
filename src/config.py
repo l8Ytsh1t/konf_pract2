@@ -26,7 +26,7 @@ def validate_package_name(config, errors):
     package = config.get("package_name")
     if not isinstance(package, str) or not package.strip():
         return
-    
+
     if config.get("test_mode") is True:
         if not re.fullmatch(r"[A-Z]+", package):
             errors.append(
@@ -49,44 +49,52 @@ def validate_version(config, errors):
             )
 
 
+def _validate_repository_file(repository, config_directory, errors):
+    """Проверяет доступность файла тестового репозитория."""
+    path = Path(repository)
+    if not path.is_absolute():
+        path = config_directory / path
+    try:
+        with path.open("rb"):
+            pass
+    except (OSError, ValueError):
+        errors.append(
+            "repository: файл тестового репозитория недоступен"
+        )
+
+
+def _validate_repository_url(repository, errors):
+    """Проверяет формат URL Maven-репозитория."""
+    try:
+        url = urlsplit(repository)
+        valid = (
+            url.scheme in ("http", "https")
+            and bool(url.hostname)
+            and not any(char.isspace() for char in repository)
+        )
+        url.port
+    except ValueError:
+        valid = False
+    if not valid:
+        errors.append(
+            "repository: ожидается URL с протоколом http или https"
+        )
+
+
 def validate_repository(config, config_directory, errors):
     """Проверяет URL или путь к файлу репозитория."""
     repository = config.get("repository")
     test_mode = config.get("test_mode")
     if not (isinstance(repository, str) and repository.strip()):
         return
-
     if test_mode is True:
-        path = Path(repository)
-        if not path.is_absolute():
-            path = config_directory / path
-        try:
-            with path.open("rb"):
-                pass
-        except (OSError, ValueError):
-            errors.append(
-                "repository: файл тестового репозитория недоступен"
-            )
+        _validate_repository_file(repository, config_directory, errors)
     elif test_mode is False:
-        try:
-            url = urlsplit(repository)
-            valid = (
-                url.scheme in ("http", "https")
-                and bool(url.hostname)
-                and not any(char.isspace() for char in repository)
-            )
-            url.port
-        except ValueError:
-            valid = False
-        if not valid:
-            errors.append(
-                "repository: ожидается URL с протоколом http или https"
-            )
+        _validate_repository_url(repository, errors)
 
 
-def validate_config(config, config_directory):
-    """Главная функция валидации, вызывающая проверки."""
-    errors = []
+def _validate_required_parameters(config, errors):
+    """Проверяет наличие параметров и непустые строки."""
     for name in PARAMETERS:
         if name not in config:
             errors.append(f"{name}: параметр отсутствует")
@@ -97,6 +105,9 @@ def validate_config(config, config_directory):
             if not isinstance(value, str) or not value.strip():
                 errors.append(f"{name}: ожидается непустая строка")
 
+
+def _validate_parameter_types(config, errors):
+    """Проверяет типы режима, глубины и фильтра."""
     if "test_mode" in config and type(config["test_mode"]) is not bool:
         errors.append("test_mode: ожидается true или false")
 
@@ -111,6 +122,12 @@ def validate_config(config, config_directory):
         if not isinstance(config["filter_substring"], str):
             errors.append("filter_substring: ожидается строка")
 
+
+def validate_config(config, config_directory):
+    """Главная функция валидации, вызывающая проверки."""
+    errors = []
+    _validate_required_parameters(config, errors)
+    _validate_parameter_types(config, errors)
     validate_package_name(config, errors)
     validate_version(config, errors)
     validate_repository(config, config_directory, errors)
@@ -131,11 +148,11 @@ def load_config(filename):
         ) from error
     except yaml.YAMLError as error:
         raise ValueError(f"Ошибка YAML: {error}") from error
-    
+
     if not isinstance(config, dict):
         raise ValueError(
             "Конфигурация должна быть словарем ключ-значение"
         )
-        
+
     validate_config(config, path.resolve().parent)
     return {name: config[name] for name in PARAMETERS}

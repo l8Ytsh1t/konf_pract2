@@ -1,9 +1,8 @@
 """Тесты для модуля graph: построение графа, фильтрация и циклы."""
-# flake8: noqa
-from graph import build_graph, get_load_order, to_d2
 import sys
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +11,10 @@ import yaml
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "src"))
+graph_module = import_module("graph")
+build_graph = graph_module.build_graph
+get_load_order = graph_module.get_load_order
+to_d2 = graph_module.to_d2
 
 
 class GraphTests(unittest.TestCase):
@@ -34,7 +37,13 @@ class GraphTests(unittest.TestCase):
                 "A",
                 10,
                 "",
-                {"A": ["B", "C"], "B": ["D"], "C": ["D"], "D": ["A", "E"], "E": []},
+                {
+                    "A": ["B", "C"],
+                    "B": ["D"],
+                    "C": ["D"],
+                    "D": ["A", "E"],
+                    "E": [],
+                },
             ),
             ("A", 3, "B", {"A": ["C"], "C": ["D"], "D": ["A", "E"], "E": []}),
             ("A", 3, "D", {"A": ["B", "C"], "B": [], "C": []}),
@@ -65,7 +74,9 @@ class GraphTests(unittest.TestCase):
             [("org.example", "d", "1.0"), ("org.example", "a", "1.0")],
             [("org.example", "d", "1.0")],
         ]
-        with patch("graph.get_dependencies", side_effect=dependencies) as request:
+        with patch(
+            "graph.get_dependencies", side_effect=dependencies
+        ) as request:
             graph = build_graph(self.config, PROJECT_DIR)
         self.assertEqual(
             graph,
@@ -87,7 +98,9 @@ class GraphTests(unittest.TestCase):
             )
             request.assert_not_called()
         self.config["max_depth"] = 2
-        with patch("graph.get_dependencies", return_value=[("org.example", "b", "")]):
+        with patch(
+            "graph.get_dependencies", return_value=[("org.example", "b", "")]
+        ):
             with self.assertRaisesRegex(ValueError, "версия"):
                 build_graph(self.config, PROJECT_DIR)
 
@@ -110,7 +123,9 @@ class GraphTests(unittest.TestCase):
                 self.assertEqual(order, expected)
                 for package, dependencies in graph.items():
                     for dependency in dependencies:
-                        self.assertLess(order.index(dependency), order.index(package))
+                        self.assertLess(
+                            order.index(dependency), order.index(package)
+                        )
 
     def test_load_order_with_cycles(self):
         for root in ("A", "G"):
@@ -130,7 +145,10 @@ class GraphTests(unittest.TestCase):
                 'n0: "A"\nn1: "B"\nn0 -> n1\nn1 -> n0',
             ),
             (
-                {"org.example:a:1.0": ["org.example:b:2.0"], "org.example:b:2.0": []},
+                {
+                    "org.example:a:1.0": ["org.example:b:2.0"],
+                    "org.example:b:2.0": [],
+                },
                 'n0: "org.example:a:1.0"\nn1: "org.example:b:2.0"\nn0 -> n1',
             ),
             ({'a"b': []}, 'n0: "a\\"b"'),
@@ -140,7 +158,9 @@ class GraphTests(unittest.TestCase):
                 self.assertEqual(to_d2(graph), expected)
 
     def test_invalid_test_repository(self):
-        with tempfile.TemporaryDirectory(dir=PROJECT_DIR / "tests") as directory:
+        with tempfile.TemporaryDirectory(
+            dir=PROJECT_DIR / "tests"
+        ) as directory:
             path = Path(directory) / "repository.yaml"
             self.config["repository"] = str(path)
             invalid = [
@@ -153,7 +173,9 @@ class GraphTests(unittest.TestCase):
             ]
             for repository in invalid:
                 with self.subTest(repository=repository):
-                    path.write_text(yaml.safe_dump(repository), encoding="utf-8")
+                    path.write_text(
+                        yaml.safe_dump(repository), encoding="utf-8"
+                    )
                     with self.assertRaises(ValueError):
                         build_graph(self.config, Path(directory))
             path.write_text("A: [", encoding="utf-8")

@@ -48,11 +48,11 @@ def _get_maven_dependencies(node, config):
         r"[A-Za-z0-9_][A-Za-z0-9_.+-]*", parts[2]
     ):
         raise ValueError(VERSION_ERR.format(node))
-    
+
     package_config = config.copy()
     package_config["package_name"] = ":".join(parts[:2])
     package_config["version"] = parts[2]
-    
+
     dependencies = []
     for group, artifact, version in get_dependencies(package_config):
         dep = f"{group}:{artifact}"
@@ -66,13 +66,13 @@ def _process_dependencies(queue, graph, node, dependencies, depth, config):
     """Обрабатывает и добавляет зависимости в граф и очередь."""
     test_mode = config["test_mode"]
     substring = config["filter_substring"]
-    
+
     for dependency in dependencies:
         if test_mode:
             name = dependency
         else:
             name = ":".join(dependency.split(":")[:2])
-            
+
         if substring and substring in name:
             continue
         if dependency not in graph[node]:
@@ -87,10 +87,10 @@ def build_graph(config, config_directory):
     test_mode = config["test_mode"]
     root = config["package_name"]
     substring = config["filter_substring"]
-    
+
     if substring and substring in root:
         return {}
-        
+
     if test_mode:
         path = Path(config["repository"])
         if not path.is_absolute():
@@ -105,34 +105,39 @@ def build_graph(config, config_directory):
 
     graph = {root: []}
     queue = deque([(root, 0)])
-    
+
     while queue:
         node, depth = queue.popleft()
         if depth >= config["max_depth"]:
             continue
-            
+
         if test_mode:
             dependencies = repository[node]
         else:
             dependencies = _get_maven_dependencies(node, config)
-            
+
         _process_dependencies(queue, graph, node, dependencies, depth, config)
-        
+
     return graph
+
+
+def _get_dependents(graph):
+    """Строит обратный список зависимостей."""
+    dependents = {package: [] for package in graph}
+    for package, deps in graph.items():
+        for dep in deps:
+            dependents[dep].append(package)
+    return dependents
 
 
 def get_load_order(graph):
     """Возвращает порядок загрузки (топологическая сортировка)."""
     remaining = {package: len(deps) for package, deps in graph.items()}
-    dependents = {package: [] for package in graph}
-    
-    for package, deps in graph.items():
-        for dep in deps:
-            dependents[dep].append(package)
+    dependents = _get_dependents(graph)
 
     queue = deque(pkg for pkg in graph if remaining[pkg] == 0)
     order = []
-    
+
     while queue:
         package = queue.popleft()
         order.append(package)
@@ -140,7 +145,7 @@ def get_load_order(graph):
             remaining[dependent] -= 1
             if remaining[dependent] == 0:
                 queue.append(dependent)
-                
+
     if len(order) != len(graph):
         raise ValueError(
             "Граф содержит цикл: порядок загрузки определить невозможно"
@@ -157,7 +162,7 @@ def to_d2(graph):
         identifiers[package] = identifier
         label = json.dumps(package, ensure_ascii=False)
         lines.append(f"{identifier}: {label}")
-        
+
     for package, deps in graph.items():
         for dep in deps:
             lines.append(f"{identifiers[package]} -> {identifiers[dep]}")

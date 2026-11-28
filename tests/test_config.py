@@ -1,10 +1,9 @@
 """Тесты для модуля config: чтение и валидация YAML-конфигурации."""
-# flake8: noqa
-from config import PARAMETERS, load_config
 import subprocess
 import sys
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 
 import yaml
@@ -12,6 +11,9 @@ import yaml
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "src"))
+config_module = import_module("config")
+PARAMETERS = config_module.PARAMETERS
+load_config = config_module.load_config
 
 
 class ConfigTests(unittest.TestCase):
@@ -50,7 +52,9 @@ class ConfigTests(unittest.TestCase):
         result = self.run_cli()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
-        self.assertEqual(result.stdout.splitlines(), ['n0: "A"', 'n1: "C"', "n0 -> n1"])
+        self.assertEqual(
+            result.stdout.splitlines(), ['n0: "A"', 'n1: "C"', "n0 -> n1"]
+        )
         result = self.run_cli("--load-order")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), ["C", "A"])

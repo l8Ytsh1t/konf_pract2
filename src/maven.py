@@ -14,10 +14,10 @@ def read_pom(config):
     version = config["version"]
     parts = group.split(".") + [artifact, version]
     parts.append(f"{artifact}-{version}.pom")
-    
+
     address = config["repository"].rstrip("/") + "/"
     address += "/".join(quote(part, safe="") for part in parts)
-    
+
     try:
         with urlopen(address, timeout=TIMEOUT_SECONDS) as response:
             return response.read()
@@ -46,13 +46,13 @@ def _extract_properties(project, group, artifact, version):
     properties = {}
     for element in project.findall("./properties/*"):
         properties[element.tag] = (element.text or "").strip()
-        
+
     standard_props = (
         ("groupId", group),
         ("artifactId", artifact),
         ("version", version),
     )
-    
+
     for name, val in standard_props:
         properties["project." + name] = val
         properties["pom." + name] = val
@@ -65,7 +65,7 @@ def _parse_single_dependency(dependency, properties):
     for name in ("groupId", "artifactId", "version"):
         value = dependency.findtext(name, default="").strip()
         values.append(resolve_properties(value, properties))
-        
+
     if not values[0] or not values[1]:
         raise ValueError(MISSING_COORD_ERR)
     return tuple(values)
@@ -79,10 +79,10 @@ def parse_dependencies(content, package_name, version):
         raise ValueError(
             f"Некорректный XML в POM: {error}"
         ) from error
-        
+
     for element in project.iter():
         element.tag = element.tag.split("}")[-1]
-        
+
     if project.tag != "project":
         raise ValueError("В POM отсутствует корневой элемент project")
 
@@ -98,4 +98,6 @@ def parse_dependencies(content, package_name, version):
 def get_dependencies(config):
     """Возвращает прямые зависимости пакета."""
     content = read_pom(config)
-    return parse_dependencies(content, config["package_name"], config["version"])
+    return parse_dependencies(
+        content, config["package_name"], config["version"]
+    )
