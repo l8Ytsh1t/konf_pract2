@@ -60,7 +60,8 @@ class GraphTests(unittest.TestCase):
                 self.assertEqual(graph, expected)
                 self.assertEqual(list(graph), list(expected))
 
-    def test_maven_bfs(self):
+    def _configure_maven(self):
+        """Настраивает граф для тестов Maven."""
         self.config.update(
             {
                 "package_name": "org.example:a",
@@ -69,6 +70,9 @@ class GraphTests(unittest.TestCase):
                 "max_depth": 2,
             }
         )
+
+    def test_maven_bfs(self):
+        self._configure_maven()
         dependencies = [
             [("org.example", "b", "1.0"), ("org.example", "c", "1.0")],
             [("org.example", "d", "1.0"), ("org.example", "a", "1.0")],
@@ -91,13 +95,18 @@ class GraphTests(unittest.TestCase):
             [item.args[0]["package_name"] for item in request.call_args_list],
             ["org.example:a", "org.example:b", "org.example:c"],
         )
+
+    def test_maven_bfs_zero_depth(self):
+        self._configure_maven()
         self.config["max_depth"] = 0
         with patch("graph.get_dependencies") as request:
             self.assertEqual(
                 build_graph(self.config, PROJECT_DIR), {"org.example:a:1.0": []}
             )
             request.assert_not_called()
-        self.config["max_depth"] = 2
+
+    def test_maven_bfs_missing_version(self):
+        self._configure_maven()
         with patch(
             "graph.get_dependencies", return_value=[("org.example", "b", "")]
         ):

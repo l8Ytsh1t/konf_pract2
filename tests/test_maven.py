@@ -16,7 +16,7 @@ parse_dependencies = maven_module.parse_dependencies
 
 
 class MavenTests(unittest.TestCase):
-    def test_download_and_parse_dependencies(self):
+    def test_download_dependencies(self):
         content = (PROJECT_DIR / "tests/repository.pom").read_bytes()
         config = {
             "package_name": "org.example:demo",
@@ -44,6 +44,8 @@ class MavenTests(unittest.TestCase):
                         ("org.example", "inherited-version", ""),
                     ],
                 )
+
+    def test_parse_dependencies(self):
         self.assertEqual(
             parse_dependencies(b"<project/>", "org.example:demo", "1.0"), []
         )
